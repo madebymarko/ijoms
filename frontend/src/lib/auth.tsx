@@ -38,7 +38,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const router = useRouter();
   const userRef = useRef<User | null>(null);
-  userRef.current = user;
+  useEffect(() => {
+    userRef.current = user;
+  }, [user]);
 
   const clearSession = () => {
     localStorage.removeItem('access_token');
@@ -83,8 +85,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  // Restore the session once on first load, from tokens in localStorage.
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     refreshUser();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Inactivity watcher: any user interaction (in any tab — localStorage is

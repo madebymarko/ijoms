@@ -42,3 +42,6 @@ Thumbs.db
 
 # Vercel
 .vercel/
+
+# Local link to private notes
+CHEATSHEET.md

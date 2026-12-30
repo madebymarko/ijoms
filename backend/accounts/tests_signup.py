@@ -6,7 +6,6 @@ from rest_framework.test import APITestCase
 
 from jobs.defaults import DEFAULT_CATEGORIES
 from jobs.models import JobCategory
-from .models import Company
 from .test_utils import PASSWORD, TEST_REST_FRAMEWORK, make_company, make_user
 
 User = get_user_model()
