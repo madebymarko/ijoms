@@ -2,12 +2,15 @@ import os
 from pathlib import Path
 from datetime import timedelta
 
+from dotenv import load_dotenv
+
 BASE_DIR = Path(__file__).resolve().parent.parent
+load_dotenv(BASE_DIR / '.env')  # real environment variables take precedence
 
 _INSECURE_DEV_KEY = 'django-insecure-xeyu6*k8cea3fya*#cw$cgz=jk-mhg^9&z868x&7nm+!-g&kz3'
 SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', _INSECURE_DEV_KEY)
 
-DEBUG = os.environ.get('DEBUG', 'True').lower() == 'true'
+DEBUG = os.environ.get('DEBUG', 'False').lower() == 'true'
 
 if not DEBUG and SECRET_KEY == _INSECURE_DEV_KEY:
     raise RuntimeError('DJANGO_SECRET_KEY must be set when DEBUG is false.')

@@ -12,7 +12,6 @@ from django.contrib.auth import get_user_model
 from accounts.models import Company
 from jobs.models import Job, JobCategory, JobStatusHistory
 from noticeboard.models import Notice
-from notifications.models import Notification
 from auditlog.models import AuditLog
 
 User = get_user_model()
