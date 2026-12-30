@@ -1,200 +1,173 @@
-# Job Pilot - Intelligent Job & Operations Management System
+# Job Pilot (iJOMS)
 
-> Formerly "iJOMS". Repository and deployment URLs retain the historical name.
+[![CI](https://github.com/madebymarko/ijoms/actions/workflows/ci.yml/badge.svg)](https://github.com/madebymarko/ijoms/actions/workflows/ci.yml)
 
-A centralized web platform for managing operational jobs, assigning technicians, tracking customer data, and delivering analytics for data-driven decisions.
+A web platform for field-service teams: log a job, assign a technician, track it against its deadline,
+and report on the results. Each company's data is separate, and what people can do depends on their role.
 
-## Live deployment
+**[Live demo](https://ijoms.vercel.app)** · sign in as `opsmanager@ijoms.com` with `Test@1234`
+([other roles](#demo-accounts))
 
-| Piece | URL |
+"iJOMS" (Intelligent Job & Operations Management System) is the original name, kept in the repository and URLs.
+
+![Dashboard with job counts, status chart and recent jobs](docs/screenshots/dashboard.png)
+
+## What it does
+
+- **Job lifecycle:** open, assigned, in progress, escalated and closed. The API refuses any move the state machine does not allow.
+- **SLA deadlines:** overdue jobs escalate automatically and notify the assignee, the creator and managers.
+- **Five roles:** Admin, Operations Manager, Supervisor, Technician and Finance Officer, enforced in the API.
+- **Several companies:** every query is limited to the signed-in user's company.
+- **Reporting:** job volume, SLA compliance, technician performance, escalation trends, CSV export.
+- **Audit log:** a searchable record of who changed what.
+- **Notifications:** in-app, email, and WhatsApp when credentials are configured.
+
+| Jobs | Analytics |
 |---|---|
-| **Frontend (Next.js)** | [ijoms.vercel.app](https://ijoms.vercel.app) |
-| **Backend API (Django)** | [ijoms-backend.vercel.app](https://ijoms-backend.vercel.app) |
+| ![Job list with priority, status and SLA columns](docs/screenshots/jobs.png) | ![Analytics charts](docs/screenshots/analytics.png) |
 
-Both are deployed on Vercel. Sign in on the frontend with any demo account
-listed under [Demo Accounts](#demo-accounts) (password `Test@1234`). The
-backend serves the REST API only (endpoints under `/api/…`, JWT-protected) —
-there is no browsable page at its root.
+## How it works
 
-## Tech Stack
+```mermaid
+flowchart LR
+  B[Browser<br/>Next.js on Vercel] -->|JWT over HTTPS| A[Django REST API<br/>on Vercel]
+  A --> D[(PostgreSQL)]
+  C[GitHub Actions schedule] -->|X-Cron-Secret| A
+  A --> E[Email]
+  A --> W[WhatsApp Cloud API]
+```
 
 | Layer | Technology |
-|-------|-----------|
-| Backend | Django 6 + Django REST Framework |
-| Frontend | Next.js 16 (App Router) + Tailwind CSS + shadcn/ui |
-| Database | PostgreSQL (SQLite for dev) |
-| Auth | JWT (SimpleJWT) with role-based access control |
-| Charts | Recharts |
-| Notifications | Email (SMTP) + WhatsApp Business Cloud API + In-App |
-
-## Features
-
-- **Authentication & RBAC** - 5 roles: Admin, Operations Manager, Supervisor, Technician, Finance Officer
-- **Job Management** - Full lifecycle: create, assign, track, escalate, close with SLA deadlines
-- **Job Dashboard** - Real-time stats, status distribution charts, technician workload
-- **Notice Board** - Targeted announcements with priority levels and expiry dates
-- **Notifications** - Email, WhatsApp, and in-app notifications on job events
-- **Analytics & Reporting** - Job volume trends, SLA compliance, technician performance, escalation rates, CSV export
-- **Audit Logs** - Searchable trail of all system actions with filtering by user, action, entity, and date range
-
-## Project Structure
+|---|---|
+| Backend | Python, Django, Django REST Framework, SimpleJWT |
+| Frontend | TypeScript, Next.js App Router, Tailwind CSS, shadcn/ui, Recharts |
+| Database | PostgreSQL, or SQLite for local work |
 
 ```
-ijoms/
-├── backend/                # Django REST API
-│   ├── accounts/           # User model, auth, RBAC permissions
-│   ├── jobs/               # Job CRUD, status state machine, categories
-│   ├── notifications/      # Email, WhatsApp, in-app notification services
-│   ├── analytics/          # Reports, dashboards, CSV export
-│   ├── noticeboard/        # Announcements with role targeting
-│   ├── auditlog/           # Audit trail with middleware auto-capture
-│   └── ijoms/              # Django settings & root URL config
-├── frontend/               # Next.js App Router
-│   └── src/
-│       ├── app/
-│       │   ├── (auth)/     # Login & register pages
-│       │   └── (dashboard)/ # Dashboard, jobs, noticeboard, analytics, audit logs
-│       ├── components/     # Sidebar, Header, shadcn/ui components
-│       ├── lib/            # API client (Axios + JWT interceptor), auth context
-│       └── types/          # TypeScript interfaces
+backend/
+  accounts/        users, companies, sign-in, role permissions
+  jobs/            jobs, status state machine, SLA escalation
+  analytics/       reports and CSV export
+  notifications/   in-app, email and WhatsApp
+  noticeboard/     announcements by role
+  auditlog/        audit trail
+frontend/src/
+  app/             pages: (auth) and (dashboard)
+  components/      shared UI
+  lib/             API client and session handling
 ```
 
-## Getting Started
+## Run it locally
 
-### Prerequisites
-
-- Python 3.10+
-- Node.js 18+
-- PostgreSQL (optional, SQLite works for development)
-
-### Backend Setup
+You need Python 3.12 and Node.js 24.
 
 ```bash
-cd backend
+git clone https://github.com/madebymarko/ijoms.git
+cd ijoms/backend
+python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
+cp .env.example .env              # sets DEBUG=True for local work
 python manage.py migrate
-python manage.py seed_data    # Load mock data (60 jobs, 10 users, notices, audit logs)
-python manage.py runserver    # Starts on http://localhost:8000
+python manage.py seed_data        # 60 jobs, 10 users, notices and audit entries
+python manage.py runserver        # http://localhost:8000
 ```
 
-### Frontend Setup
+In a second terminal:
 
 ```bash
-cd frontend
-npm install
-npm run dev                   # Starts on http://localhost:3000
+cd ijoms/frontend
+npm ci
+cp .env.example .env.local
+npm run dev                       # http://localhost:3000
 ```
 
-### Environment Variables
+### Configuration
 
-Create `frontend/.env.local`:
-```
-NEXT_PUBLIC_API_URL=http://localhost:8000/api
-```
+Every backend setting is listed with a comment in [`backend/.env.example`](backend/.env.example). The ones
+that matter most:
 
-Backend environment variables (optional, defaults work for dev):
-```
-DB_ENGINE=django.db.backends.postgresql
-DB_NAME=ijoms
-DB_USER=postgres
-DB_PASSWORD=yourpassword
-DB_HOST=localhost
-DB_PORT=5432
-EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend
-EMAIL_HOST_USER=your@email.com
-EMAIL_HOST_PASSWORD=yourpassword
-WHATSAPP_PHONE_NUMBER_ID=your_phone_id
-WHATSAPP_ACCESS_TOKEN=your_token
-WHATSAPP_TEMPLATE_NAME=your_approved_template   # required for messages outside the 24h service window
-WHATSAPP_TEMPLATE_LANGUAGE=en_US
-WHATSAPP_ENABLED=auto        # auto = on when credentials present; or true/false
-CRON_SECRET=some-long-random-string   # protects POST /api/jobs/run-sla-check/
-```
+| Variable | Purpose |
+|---|---|
+| `DEBUG` | Off by default. `True` for local work only |
+| `DJANGO_SECRET_KEY` | Required when `DEBUG` is off; the server will not start without it |
+| `DATABASE_URL` | PostgreSQL connection string. Blank uses SQLite |
+| `CRON_SECRET` | Protects the SLA endpoint, which refuses every call while this is blank |
+| `WHATSAPP_*` | Turn on WhatsApp. Messages outside Meta's 24-hour window need an approved template |
 
-### WhatsApp notifications
-
-WhatsApp sends use the Meta WhatsApp Business Cloud API and activate automatically
-once `WHATSAPP_PHONE_NUMBER_ID` and `WHATSAPP_ACCESS_TOKEN` are set. Notifications
-go out on job assignment, status changes, and SLA escalations, to users with a
-phone number on their profile. Business-initiated messages outside an open 24-hour
-customer service window require a Meta-**approved template** — create one with a
-single body parameter (`{{1}}`) and set `WHATSAPP_TEMPLATE_NAME`; without a
-template, free-form text is only delivered inside an open service window.
-
-### SLA auto-escalation
-
-Jobs past their SLA deadline are automatically moved to **Escalated**, with a
-status-history entry, an audit record, and notifications to the assignee, the
-job creator, and all managers/supervisors.
+### SLA checks
 
 ```bash
-python manage.py check_sla              # run once
-python manage.py check_sla --loop 300   # dev watcher: re-check every 5 minutes
+python manage.py check_sla              # once
+python manage.py check_sla --loop 300   # every 5 minutes, for development
 ```
 
-In production, schedule `POST /api/jobs/run-sla-check/` (e.g. GitHub Actions cron)
-with header `X-Cron-Secret: $CRON_SECRET`.
+In production, [a scheduled workflow](.github/workflows/sla-cron.yml) calls `POST /api/jobs/run-sla-check/`
+with the `X-Cron-Secret` header. GitHub pauses scheduled workflows in repositories with no recent activity,
+so a real deployment should use a dedicated scheduler.
 
-## Demo Accounts
+## Demo accounts
 
-After running `python manage.py seed_data`, these mock accounts are available.
-**Password for every account: `Test@1234`**
+Invented people; every password is `Test@1234`. They exist only after `seed_data`, and on the live demo.
 
-| Email | Password | Role |
-|-------|----------|------|
-| director@ijoms.com | Test@1234 | Admin |
-| opsmanager@ijoms.com | Test@1234 | Operations Manager |
-| supervisor1@ijoms.com | Test@1234 | Supervisor |
-| supervisor2@ijoms.com | Test@1234 | Supervisor |
-| tech1@ijoms.com | Test@1234 | Technician |
-| tech2@ijoms.com | Test@1234 | Technician |
-| tech3@ijoms.com | Test@1234 | Technician |
-| tech4@ijoms.com | Test@1234 | Technician |
-| tech5@ijoms.com | Test@1234 | Technician |
-| finance@ijoms.com | Test@1234 | Finance Officer |
+| Email | Role |
+|---|---|
+| `director@ijoms.com` | Admin |
+| `opsmanager@ijoms.com` | Operations Manager |
+| `supervisor1@ijoms.com`, `supervisor2@ijoms.com` | Supervisor |
+| `tech1@ijoms.com` to `tech5@ijoms.com` | Technician |
+| `finance@ijoms.com` | Finance Officer |
 
-## API Endpoints
-
-| Endpoint | Description |
-|----------|-------------|
-| `POST /api/auth/login/` | JWT login (audited) |
-| `POST /api/auth/register/` | Self-registration (always creates a Technician) |
-| `GET/PATCH /api/auth/me/` | Current user profile (role/email immutable) |
-| `POST /api/auth/change-password/` | Change own password |
-| `GET/POST /api/auth/users/` | List/create users (Admin only) |
-| `PATCH /api/auth/users/<id>/` | Update a user (Admin only) |
-| `POST /api/auth/users/<id>/set-password/` | Admin password reset (Admin only) |
-| `GET /api/jobs/` | List jobs (filtered, paginated) |
-| `POST /api/jobs/create/` | Create a new job |
-| `GET /api/jobs/<id>/` | Job detail with status history + allowed transitions |
-| `PATCH /api/jobs/<id>/` | Edit job fields (status/assignee excluded) |
-| `POST /api/jobs/<id>/status/` | Update job status (state machine enforced) |
-| `POST /api/jobs/<id>/assign/` | Assign/reassign a technician |
-| `POST /api/jobs/run-sla-check/` | Cron endpoint: escalate overdue jobs (X-Cron-Secret) |
-| `GET /api/jobs/categories/` | Job categories |
-| `GET /api/notifications/` | User notifications |
-| `GET /api/noticeboard/` | Active notices |
-| `GET /api/analytics/summary/` | Dashboard summary stats |
-| `GET /api/analytics/technician-performance/` | Technician metrics |
-| `GET /api/analytics/job-volume/` | Job volume over time |
-| `GET /api/analytics/escalation-trends/` | Escalation trends |
-| `GET /api/analytics/export/jobs/` | Export jobs as CSV |
-| `GET /api/audit-logs/` | Audit log entries (filtered) |
-
-## Role Permissions
-
-| Feature | Admin | Ops Manager | Supervisor | Technician | Finance |
-|---------|:--------:|:-----------:|:----------:|:----------:|:-------:|
-| View all jobs | Yes | Yes | Yes | Own only | Read-only |
-| Create/edit/assign jobs | No | Yes | Yes | No | No |
-| Update job status | Yes | Yes | Yes | Own only | No |
+| | Admin | Ops Manager | Supervisor | Technician | Finance |
+|---|:---:|:---:|:---:|:---:|:---:|
+| View jobs | All | All | All | Own | Read-only |
+| Create, edit, assign jobs | No | Yes | Yes | No | No |
+| Update status | Yes | Yes | Yes | Own | No |
 | Reopen closed jobs | Yes | Yes | Yes | No | No |
-| Dashboard summary | Yes | Yes | Yes | Own stats | Yes |
-| View analytics | Yes | Yes | Limited | No | No |
-| Manage users | Yes | No | No | No | No |
+| Analytics | Yes | Yes | Limited | No | No |
 | Create notices | Yes | Yes | Yes | No | No |
-| View audit logs | Yes | Yes | No | No | No |
+| Audit log | Yes | Yes | No | No | No |
+| Manage users | Yes | No | No | No | No |
 
-## License
+<details>
+<summary>API endpoints</summary>
 
-Private - Internal Use Only
+| Endpoint | Purpose |
+|---|---|
+| `POST /api/auth/login/` | Get JWT tokens |
+| `POST /api/auth/register/` | Self-registration, always as a Technician |
+| `GET, PATCH /api/auth/me/` | Own profile |
+| `POST /api/auth/change-password/` | Change own password |
+| `GET, POST /api/auth/users/` | List and create users (Admin) |
+| `PATCH /api/auth/users/<id>/` | Update a user (Admin) |
+| `POST /api/auth/users/<id>/set-password/` | Reset a password (Admin) |
+| `GET /api/jobs/`, `POST /api/jobs/create/` | List and create jobs |
+| `GET, PATCH /api/jobs/<id>/` | Job detail and edits |
+| `POST /api/jobs/<id>/status/` | Change status |
+| `POST /api/jobs/<id>/assign/` | Assign a technician |
+| `POST /api/jobs/run-sla-check/` | Escalate overdue jobs (`X-Cron-Secret`) |
+| `GET /api/notifications/`, `GET /api/noticeboard/` | Notifications and notices |
+| `GET /api/analytics/summary/` | Also `technician-performance/`, `job-volume/`, `escalation-trends/`, `export/jobs/` |
+| `GET /api/audit-logs/` | Audit entries |
+
+</details>
+
+## Tests
+
+```bash
+cd backend && ruff check . && python manage.py test
+cd frontend && npm run lint && npm run typecheck && npm run build
+```
+
+The backend suite covers sign-up, permissions, company separation, the job state machine and SLA escalation.
+The frontend has no automated tests yet.
+
+## Limits
+
+- The frontend keeps JWTs in `localStorage`, so a cross-site scripting bug could expose them. HTTP-only cookies would be safer.
+- Notifications are sent during the request. A queue would suit higher volumes.
+
+## Contributing and licence
+
+Please open an issue and wait for a reply before starting work: see [CONTRIBUTING.md](CONTRIBUTING.md).
+The code is source-available under [PolyForm Noncommercial 1.0.0](LICENSE.md). Commercial use needs my
+written agreement.
